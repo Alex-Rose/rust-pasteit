@@ -28,7 +28,6 @@ pub static ASSETS: &[Asset] = &[
     asset!("RobotoMono-Regular.ttf", "font/ttf"),
     asset!("RobotoMono-Medium.ttf", "font/ttf"),
     asset!("favicon.ico", "image/x-icon"),
-    asset!("favicon_full.jpg", "image/jpeg"),
 ];
 
 pub const PAGE: &str = "app.html";

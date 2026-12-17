@@ -70,3 +70,7 @@ To update, install the new binary the same way and run `sudo systemctl restart p
 
 - Enable the secret-scanning pre-commit hook once per clone: `git config core.hooksPath .githooks`
 - See [CLAUDE.md](CLAUDE.md) for an overview of how the code is organised.
+
+## License
+
+[MIT](LICENSE). Third-party files in `static/` keep their own licences, noted in each file's header: `passphrase.js` (MPL-2.0), `aes.js` and `pico.min.css` (MIT), and the Roboto Mono fonts (Apache-2.0).

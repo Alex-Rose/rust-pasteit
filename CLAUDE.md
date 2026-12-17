@@ -17,8 +17,6 @@ cargo run                         # local run on http://127.0.0.1:4000, log to s
 ```
 To build for production (Linux x86-64), run `cargo build-linux` (an alias in `.cargo/config.toml`). It needs `rustup target add x86_64-unknown-linux-musl` once, and produces a fully static binary at `target/x86_64-unknown-linux-musl/release/pasteit`. The binary is linked with the bundled `rust-lld`, so this works from Windows without Docker or WSL as long as every dependency is pure Rust. A crate that compiles C code would break it.
 
-On this Windows machine cargo lives in `%USERPROFILE%\.cargo\bin`, which may not be on the Git Bash PATH.
-
 ## Configuration (environment variables)
 
 | Var | Default | Meaning |
