@@ -1,0 +1,17 @@
+[package]
+name = "pasteit"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+bytes = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

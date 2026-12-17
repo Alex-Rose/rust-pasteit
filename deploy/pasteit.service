@@ -1,0 +1,54 @@
+# systemd unit for Paste.it. Copy to /etc/systemd/system/pasteit.service
+# and adjust the Environment= lines. See README.md ("Run as a systemd service").
+
+[Unit]
+Description=Paste.it paste service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/pasteit
+
+# 127.0.0.1 accepts local connections only (e.g. from a reverse proxy on this machine);
+# use 0.0.0.0 to accept connections from other machines.
+Environment=PASTE_PORT=4000
+Environment=PASTE_BIND=127.0.0.1
+# CHANGE THIS: base URL used in the links handed back to users (the address they reach the service at).
+Environment=PASTE_PUBLIC_URL=https://paste.example.com
+# Access log file. systemd creates /var/log/pasteit (LogsDirectory below).
+# Lines also go to the journal (journalctl -u pasteit); set PASTE_LOG= to keep only those.
+Environment=PASTE_LOG=/var/log/pasteit/access.log
+LogsDirectory=pasteit
+
+# Pastes live in memory only: a restart clears them.
+Restart=on-failure
+RestartSec=2
+
+# Run as a throwaway unprivileged user with a read-only view of the system.
+DynamicUser=yes
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+# Optional hard cap on memory (the process is killed and restarted if exceeded):
+#MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

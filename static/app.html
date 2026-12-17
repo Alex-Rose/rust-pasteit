@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Paste.it</title>
+
+    <!-- Pico CSS v2 (https://picocss.com, MIT): follows the system light/dark setting -->
+    <link rel="stylesheet" href="/pico.min.css">
+
+    <style>
+      @font-face { font-family: Roboto; src: url('/RobotoMono-Regular.ttf'); font-display: swap; }
+      @font-face { font-family: Roboto-Medium; src: url('/RobotoMono-Medium.ttf'); font-display: swap; }
+
+      :root {
+        --pico-font-family: Roboto, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      h1, h2 { font-family: Roboto-Medium, var(--pico-font-family); }
+      main > header h1 { margin-bottom: 0; }
+      main > header { margin-bottom: var(--pico-block-spacing-vertical); }
+
+      .layout { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr); }
+      @media (min-width: 768px) {
+        .layout { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+      }
+
+      textarea#pasteContent { resize: vertical; min-height: 12rem; }
+      [role=group] button svg { vertical-align: -0.125em; }
+      /* Phones: password on its own line, buttons share the row below */
+      @media (max-width: 576px) {
+        fieldset[role=group] { flex-wrap: wrap; }
+        fieldset[role=group] > input { flex: 1 0 100%; }
+        fieldset[role=group] > button { flex: 1 1 auto; padding-inline: 0.5rem; }
+      }
+
+      .msg { word-break: break-all; }
+      .msg.ok { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+      .msg.ok button { flex-shrink: 0; width: auto; margin: 0; }
+      .msg.err { color: var(--pico-del-color); }
+
+      aside h2 { font-size: 1.25rem; }
+      aside ul { padding-left: 0; }
+      aside li { list-style: none; word-break: break-all; }
+
+      /* States toggled by the page script */
+      .invisible, .d-none { display: none !important; }
+      .d-flex { display: flex !important; }
+      .disabled { opacity: 0.5; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <header>
+        <h1>Paste.it</h1>
+      </header>
+
+      <div class="layout">
+        <section>
+          <form id="pasteForm">
+            <label for="pasteContent">Content</label>
+            <textarea id="pasteContent" rows="15" spellcheck="false"></textarea>
+
+            <!-- encryption row (shown on /e) -->
+            <fieldset role="group" class="d-none" id="secure-box">
+              <input id="password" type="password" placeholder="Password" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off">
+              <button id="togglePassword" type="button" class="secondary" title="Show password" aria-label="Show password">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M10.5 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0"/>
+                  <path d="M0 8s3-5.5 8-5.5S16 8 16 8s-3 5.5-8 5.5S0 8 0 8m8 3.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7"/>
+                </svg>
+              </button>
+              <button id="generate" type="button" class="secondary" title="Generate passphrase" aria-label="Generate passphrase">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M11.534 7h3.932a.25.25 0 0 1 .192.41l-1.966 2.36a.25.25 0 0 1-.384 0l-1.966-2.36a.25.25 0 0 1 .192-.41m-11 2h3.932a.25.25 0 0 0 .192-.41L2.692 6.23a.25.25 0 0 0-.384 0L.342 8.59A.25.25 0 0 0 .534 9"/>
+                  <path fill-rule="evenodd" d="M8 3c-1.552 0-2.94.707-3.857 1.818a.5.5 0 1 1-.771-.636A6.002 6.002 0 0 1 13.917 7H12.9A5 5 0 0 0 8 3M3.1 9a5.002 5.002 0 0 0 8.757 2.182.5.5 0 1 1 .771.636A6.002 6.002 0 0 1 2.083 9z"/>
+                </svg>
+              </button>
+              <button id="encrypt" type="button">Encrypt</button>
+              <button id="decrypt" type="button" class="secondary">Decrypt</button>
+            </fieldset>
+
+            <!-- decryption row (shown on /v/:id) -->
+            <fieldset role="group" class="d-none" id="decryptBox">
+              <input id="decryptPassword" type="password" placeholder="Password" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off">
+              <button id="toggleDecryptPassword" type="button" class="secondary" title="Show password" aria-label="Show password">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M10.5 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0"/>
+                  <path d="M0 8s3-5.5 8-5.5S16 8 16 8s-3 5.5-8 5.5S0 8 0 8m8 3.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7"/>
+                </svg>
+              </button>
+              <button id="decryptButton" type="button">Decrypt</button>
+            </fieldset>
+
+            <button id="paste" type="submit">Submit</button>
+          </form>
+
+          <article id="successMessage" class="msg ok invisible" role="status">
+            <a id="successLink" href="" class="invisible"></a>
+            <button id="copyLink" type="button" class="secondary outline invisible">Copy</button>
+          </article>
+          <article id="errorMessage" class="msg err invisible" role="alert"></article>
+        </section>
+
+        <aside>
+          <h2>Recent</h2>
+          <ul>
+            <li id="recent-item" class="invisible"><a href="#"></a></li>
+          </ul>
+        </aside>
+      </div>
+    </main>
+
+    <script>
+      let userId = undefined;
+      let encryptCount = 0;
+
+      function isSecurePaste() {
+        return document.location.pathname.startsWith("/e");
+      }
+      function submit(e) {
+        e.preventDefault();
+
+        if (isSecurePaste() && encryptCount <= 0) {
+          let response = confirm("Your content doesn't look encrypted. Are you sure you want to paste it?");
+          if (!response) {
+            return;
+          }
+        }
+
+        let data = document.getElementById('pasteContent').value;
+        const action = isSecurePaste() ? "secure" : "paste";
+        const postUrl = userId ? `/u/${userId}/${action}` : `/${action}`;
+        fetch(postUrl, {
+          method: "POST",
+          headers: {'Content-Type': 'text/plain'},
+          body: data
+        }).then(async res => {
+          let response = await res.json();
+          if (response.success) {
+            let msg = document.getElementById('successMessage');
+            let link = document.getElementById('successLink');
+            if (response.link) {
+              link.classList.remove('invisible');
+              link.classList.add('visible');
+              link.innerHTML = response.link;
+              link.setAttribute('href', response.link);
+              let copy = document.getElementById('copyLink');
+              copy.textContent = 'Copy';
+              copy.classList.remove('invisible');
+            } else {
+              msg.innerHTML = response.message;
+            }
+            msg.classList.remove('invisible');
+            msg.classList.add('visible');
+          } else {
+            let msg = document.getElementById('errorMessage');
+            msg.innerHTML = response.message;
+            msg.classList.remove('invisible');
+            msg.classList.add('visible');
+          }
+        });
+      }
+      document.getElementById('paste').addEventListener('click', submit);
+      document.getElementById('pasteForm').addEventListener('submit', submit);
+
+      async function copyPasteLink(e) {
+        let button = e.currentTarget;
+        let url = document.getElementById('successLink').href;
+        try {
+          await navigator.clipboard.writeText(url);
+        } catch {
+          // navigator.clipboard needs a secure context (https or localhost); fall back for plain http.
+          let tmp = document.createElement('textarea');
+          tmp.value = url;
+          tmp.setAttribute('readonly', '');
+          tmp.style.position = 'fixed';
+          tmp.style.opacity = '0';
+          document.body.appendChild(tmp);
+          tmp.select();
+          let ok = document.execCommand('copy');
+          tmp.remove();
+          if (!ok) {
+            button.textContent = 'Copy failed';
+            return;
+          }
+        }
+        button.textContent = 'Copied!';
+        clearTimeout(button.resetTimer);
+        button.resetTimer = setTimeout(() => { button.textContent = 'Copy'; }, 1500);
+      }
+      document.getElementById('copyLink').addEventListener("click", copyPasteLink);
+
+      window.addEventListener('DOMContentLoaded', (event) => {
+        let url = document.location.href;
+        let i = url.indexOf('/u/');
+        if (i > 0) {
+          i += '/u/'.length;
+          let query = url.substr(i);
+          let uid = query.split('/')[0];
+          userId = uid;
+        }
+        else
+        {
+          i = url.indexOf('/e/');
+          if (i > 0) {
+            i += '/e/'.length;
+            let query = url.substr(i);
+            let uid = query.split('/')[0];
+            userId = uid;
+          }
+        }
+
+        if (userId) {
+          fetch(`/u/${userId}/recent`).then(async res => {
+            let response = await res.json();
+            if (response.success) {
+              let newItem = document.getElementById('recent-item');
+              let last = newItem;
+              for (let link of response.links) {
+                newItem.removeAttribute('id');
+                newItem.classList.remove('invisible');
+                newItem.childNodes[0].setAttribute('href', link);
+                newItem.childNodes[0].innerHTML = link;
+                if (newItem != last) {
+                  last.after(newItem);
+                }
+                last = newItem;
+                newItem = newItem.cloneNode(true);
+              }
+            }
+          });
+        }
+      });
+
+      if (isSecurePaste()) {
+        let sb = document.getElementById("secure-box");
+        sb.classList.remove("d-none");
+        sb.classList.add("d-flex");
+
+        let passpharaseScript = document.createElement("script");
+        passpharaseScript.src = "/passphrase.js";
+        document.head.appendChild(passpharaseScript);
+
+        let aesScript = document.createElement("script");
+        aesScript.src = "/aes.js";
+        document.head.appendChild(aesScript);
+
+        let passwordToggle = document.getElementById("togglePassword");
+        passwordToggle.addEventListener("click", togglePassword);
+
+        let encryptButton = document.getElementById("encrypt");
+        encryptButton.addEventListener("click", encryptContent);
+
+        let decryptButton = document.getElementById("decrypt");
+        decryptButton.addEventListener("click", decryptContent);
+
+        let pasteButton = document.getElementById("paste");
+        pasteButton.classList.add("disabled");
+      }
+
+      if (document.location.pathname.startsWith("/v/")) {
+        let url = document.location.href;
+        let i = url.indexOf('/v/');
+        if (i > 0) {
+          i += '/v/'.length;
+          let query = url.substr(i);
+          let uid = query.split('/')[0];
+          postId = encodeURIComponent(uid);
+
+          fetch(`/p/${postId}`).then(async res => {
+            let response = await res.text();
+            document.getElementById('pasteContent').value = response;
+          });
+        }
+
+        let passpharaseScript = document.createElement("script");
+        passpharaseScript.src = "/passphrase.js";
+        document.head.appendChild(passpharaseScript);
+
+        let aesScript = document.createElement("script");
+        aesScript.src = "/aes.js";
+        document.head.appendChild(aesScript);
+
+        let sb = document.getElementById("decryptBox");
+        sb.classList.remove("d-none");
+        sb.classList.add("d-flex");
+
+        let pasteButton = document.getElementById("paste");
+        pasteButton.classList.add("d-none");
+
+        let passwordToggle = document.getElementById("toggleDecryptPassword");
+        passwordToggle.addEventListener("click", togglePassword);
+
+        let decryptButton = document.getElementById("decryptButton");
+        decryptButton.addEventListener("click", decryptContent);
+      }
+
+      function togglePassword(e) {
+        e.preventDefault();
+        const id = document.location.pathname.startsWith("/v/") ? "decryptPassword" : "password";
+        let password = document.getElementById(id);
+        if (password.type === "password") {
+          password.type = "text";
+        } else {
+          password.type = "password";
+        }
+      }
+
+      async function encryptContent(e){ 
+        e.preventDefault();
+        let content = document.getElementById("pasteContent");
+        
+        
+
+        // Get key from password
+        let Passphrase = window.Passphrase;
+
+        const passphrase = document.getElementById("password").value;
+        let keyBytes = await Passphrase.pbkdf2(passphrase);
+        // Uint8Array[64] (suitable for use with importKey for AES, etc)
+
+        // Encrypt with aes
+        const textBytes = aesjs.utils.utf8.toBytes(content.value);
+
+        var aesCtr = new aesjs.ModeOfOperation.ctr(keyBytes, new aesjs.Counter(5));
+        var encryptedBytes = aesCtr.encrypt(textBytes);
+        let encryptedContent = btoa(String.fromCharCode.apply(null, new Uint8Array(encryptedBytes)));
+
+        content.value = encryptedContent;
+        encryptCount++;
+        let pasteButton = document.getElementById("paste");
+        pasteButton.classList.remove("disabled");
+      }
+
+      async function decryptContent(e) {
+        e.preventDefault();
+
+        let content = document.getElementById("pasteContent");
+        let Passphrase = window.Passphrase;
+        const id = document.location.pathname.startsWith("/v/") ? "decryptPassword" : "password";
+        const passphrase = document.getElementById(id).value;
+        let keyBytes = await Passphrase.pbkdf2(passphrase);
+        
+        // Decrypt with aes
+        var aesCtr = new aesjs.ModeOfOperation.ctr(keyBytes, new aesjs.Counter(5));
+        const encryptedBytes = new Uint8Array(atob(content.value).split("").map(c => c.charCodeAt(0)));
+        var decryptedBytes = aesCtr.decrypt(encryptedBytes);
+        let decryptedContent = aesjs.utils.utf8.fromBytes(decryptedBytes);
+        content.value = decryptedContent;
+        encryptCount--;
+
+        let pasteButton = document.getElementById("paste");
+        if (encryptCount <= 0) {
+          pasteButton.classList.add("disabled");
+        }
+      }
+    </script>
+
+    <script type="module">
+      "use strict";
+
+      async function generatePassword(e) {
+        e.preventDefault();
+        let password = document.getElementById("password");
+        password.value = Math.random().toString(36).slice(-8);
+        password.type = "text";
+
+        let Passphrase = window.Passphrase;
+
+        let passphrase = await Passphrase.generate(32);
+        password.value = passphrase;
+      }
+
+      let generate = document.getElementById("generate");
+        generate.addEventListener("click", generatePassword);
+
+      
+    </script>
+
+  </body>
+</html>
